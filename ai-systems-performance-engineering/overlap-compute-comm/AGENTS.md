@@ -19,6 +19,10 @@ overlap-compute-comm/
     03_manual_async_allreduce.py
     04_tiny_ddp_bucket_overlap.py
   traces/
+    01_stream_basics/
+    02_copy_compute_overlap/
+    03_manual_async_allreduce/
+    04_tiny_ddp_bucket_overlap/
   notes/
 ```
 
@@ -26,12 +30,12 @@ overlap-compute-comm/
 
 - `learning-plan.md`: short learner-facing syllabus. Keep it focused on the learning objective, each exercise, and the commands to run/profile on Modal.
 - `AGENTS.md`: maintainer-facing structure guide. Put course organization, coding conventions, and runner expectations here instead of expanding `learning-plan.md`.
-- `Makefile`: convenience targets that run each exercise on Modal, profile it, and download the expected Nsight Systems report(s) into `traces/`.
+- `Makefile`: convenience targets that run each exercise on Modal, profile it, and download the expected artifacts into `traces/<exercise-name>/`.
 - `requirements.txt`: Python dependencies for both local Modal submission and the remote Modal image. `modal/modal_overlap.py` installs this file into the image before copying exercise scripts. The PyTorch base image uses an externally managed Python environment, so remote image installs must pass `pip --break-system-packages`.
 - `modal/modal_overlap.py`: Modal entrypoint. It builds the remote image, copies `scripts/` and `modal/nsys_wrapper.py`, runs exercises under Nsight Systems, writes reports to the Modal volume, and supports both one-GPU and two-GPU runs.
 - `modal/nsys_wrapper.py`: rank-aware wrapper used by `torchrun` for distributed exercises. Each local rank runs its target script under a separate `nsys profile` invocation and writes one report per rank.
 - `scripts/`: exercise implementations. These should be standalone Python scripts runnable by the Modal runner.
-- `traces/`: local destination for downloaded `.nsys-rep` files. Treat profiler reports as generated artifacts.
+- `traces/`: local destination for per-exercise artifact directories. Treat profiler reports and logs as generated artifacts.
 - `notes/`: learner notes, screenshots, measurements, and summaries. Treat these as optional study artifacts, not required source code.
 
 ## Modal Runner Contract
@@ -58,10 +62,10 @@ nsys/<run-name>-rank1.nsys-rep
 Reports are stored in the Modal volume named `overlap-compute-comm`. Download them with:
 
 ```bash
-modal volume get --force overlap-compute-comm nsys/<report-name>.nsys-rep traces/
+modal volume get --force overlap-compute-comm nsys/<report-name>.nsys-rep traces/<run-name>/
 ```
 
-Use `--force` when downloading reports in automation so rerunning a target overwrites the previous local report instead of failing on an existing file. The Makefile already does this.
+The Makefile downloads each exercise's files into `traces/<exercise-name>/`. Use `--force` when downloading reports in automation so rerunning a target overwrites the previous local report instead of failing on an existing file. The Makefile already does this.
 
 The runner defaults to `h100`. Advanced users can override it with `GPU=<modal-gpu-type>`, for example `GPU=a100-80gb modal run ...`.
 
@@ -83,7 +87,7 @@ make exercise-04
 make profile-all
 ```
 
-Each `exercise-*` target runs the corresponding Modal job and downloads the report(s). `profile-all` runs all four in order. To override the GPU for Makefile runs, pass `GPU=<modal-gpu-type>`, for example:
+Each `exercise-*` target runs the corresponding Modal job and downloads the report(s) into that exercise's trace directory. `exercise-03` also downloads its NCCL debug log. `profile-all` runs all four in order. To override the GPU for Makefile runs, pass `GPU=<modal-gpu-type>`, for example:
 
 ```bash
 make exercise-01 GPU=a100-80gb

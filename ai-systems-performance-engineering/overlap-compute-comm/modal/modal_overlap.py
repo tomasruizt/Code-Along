@@ -23,6 +23,8 @@ VOLUME_PATH = "/vol-overlap"
 REMOTE_ROOT = "/opt/overlap"
 LOCAL_ROOT = Path(__file__).resolve().parents[1]
 NSYS_TRACE = "cuda,nvtx,osrt,cudnn,cublas"
+NCCL_ENV_KEYS = ("NCCL_DEBUG", "NCCL_DEBUG_SUBSYS", "NCCL_DEBUG_FILE")
+NCCL_ENV = {key: os.environ[key] for key in NCCL_ENV_KEYS if key in os.environ}
 
 
 app = modal.App(APP_NAME)
@@ -30,6 +32,7 @@ volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
 
 image = (
     modal.Image.from_registry("pytorch/pytorch:2.11.0-cuda13.0-cudnn9-devel")
+    .env(NCCL_ENV)
     .apt_install("cuda-nsight-systems-13-0")
     .add_local_file(
         str(LOCAL_ROOT / "requirements.txt"),

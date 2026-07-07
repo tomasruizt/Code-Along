@@ -11,7 +11,7 @@ All exercises are Modal-first, so no local GPU is required. The support files ar
 - `modal/modal_overlap.py`: Modal runner for one-GPU and two-GPU profiling runs.
 - `modal/nsys_wrapper.py`: per-rank Nsight Systems wrapper for distributed runs.
 - `scripts/`: exercise implementations.
-- `traces/`: downloaded `.nsys-rep` reports.
+- `traces/<exercise-name>/`: downloaded reports, logs, and other generated artifacts.
 
 ## Modal Setup
 
@@ -24,7 +24,7 @@ modal setup
 
 `modal setup` authenticates the local Modal CLI so `make exercise-*` can submit remote GPU jobs and download profiler reports.
 
-Run exercises through Makefile targets. Each target runs the Modal profile and downloads the Nsight Systems report into `traces/`:
+Run exercises through Makefile targets. Each target runs the Modal profile and downloads its artifacts into `traces/<exercise-name>/`:
 
 ```bash
 make exercise-01
@@ -34,7 +34,7 @@ make exercise-04
 make profile-all
 ```
 
-Open the downloaded `.nsys-rep` files from `traces/` in Nsight Systems.
+Open the downloaded `.nsys-rep` files from the corresponding `traces/<exercise-name>/` directory in Nsight Systems.
 
 ## Profiling Contract
 
