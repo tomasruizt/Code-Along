@@ -68,12 +68,16 @@ def profiled_region():
 # Warmup
 profiled_region()
 
-torch.distributed.barrier()
+# Drain all warmup work before starting the capture.
 torch.cuda.synchronize()
 torch.cuda.cudart().cudaProfilerStart()
 try:
-    profiled_region()
+    # Re-align ranks after potentially asymmetric profiler startup.
     torch.distributed.barrier()
+    # Drain the NCCL barrier before launching the measured training steps.
+    torch.cuda.synchronize()
+    profiled_region()
+    # Ensure all measured GPU work is captured before stopping the profiler.
     torch.cuda.synchronize()
 finally:
     torch.cuda.cudart().cudaProfilerStop()
