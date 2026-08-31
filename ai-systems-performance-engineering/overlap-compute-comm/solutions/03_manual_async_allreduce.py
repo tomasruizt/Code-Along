@@ -15,11 +15,13 @@ torch.distributed.init_process_group(
 )
 
 device = torch.device("cuda", local_rank)
-m = 2048
-x_shape = (m, m)
+batch = 256
+m = 4096
+x_shape = (batch, m)
 w1_shape = (x_shape[1], m)
-w2_shape = (w1_shape[1], 1)
+w2_shape = (w1_shape[1], m)
 lr = 1e-8
+iterations = 10
 
 # Keep model weights identical across ranks; use rank-local data.
 torch.manual_seed(0)
@@ -28,11 +30,10 @@ w2 = torch.randn(w2_shape, device=device)
 
 torch.manual_seed(rank)
 x = torch.randn(x_shape, device=device)
-target = torch.randn((w2_shape[1],), device=device)
+target = torch.randn((batch, w2_shape[1]), device=device)
 
 
-@nvtx.annotate(color="red")
-def train_step():
+def train_step(run_sequentially: bool):
     # FORWARD PASS
     z = x @ w1
     h = torch.relu(z)
@@ -44,6 +45,8 @@ def train_step():
     w2_work = torch.distributed.all_reduce(
         grad_w2, op=torch.distributed.ReduceOp.AVG, async_op=True
     )
+    if run_sequentially:
+        w2_work.wait()
 
     grad_h = grad_y @ w2.T
     grad_z = grad_h * (z > 0)
@@ -53,7 +56,8 @@ def train_step():
     )
 
     # UPDATE WEIGHTS
-    w2_work.wait()
+    if not run_sequentially:
+        w2_work.wait()
     w2.add_(grad_w2, alpha=-lr)
 
     w1_work.wait()
@@ -61,8 +65,12 @@ def train_step():
 
 
 def profiled_region():
-    for _ in range(10):
-        train_step()
+    for _ in range(iterations):
+        with nvtx.annotate("sequential", color="blue"):
+            train_step(run_sequentially=True)
+    for _ in range(iterations):
+        with nvtx.annotate("overlapped", color="orange"):
+            train_step(run_sequentially=False)
 
 
 # Warmup
