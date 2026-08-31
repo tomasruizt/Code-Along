@@ -301,3 +301,26 @@ Prove (the GPU timeline is the source of truth):
 - **Manual bucketed overlap**: ready bucket all-reduces begin while remaining backward kernels are still running, so NCCL work overlaps horizontally with backward compute.
 - **Real DDP**: the DDP trace resembles the manual bucketed version, but with PyTorch's optimized reducer behavior and bucket scheduling.
 - **The bucket boundary matters**: if one bucket contains almost all parameters, there is little or no overlap to see. Adjust the bucket split so one bucket becomes ready while useful backward work remains.
+
+## Exercise 5 Idea: Ring Attention
+
+Status: future advanced exercise.
+
+Goal: generalize one-shot communication overlap into a repeated pipeline that circulates key/value blocks between ranks while computing blockwise attention. See the [Ultra-Scale Playbook](https://huggingface.co/spaces/nanotron/ultrascale-playbook?section=ring_attention) and the [Ring Attention paper](https://arxiv.org/abs/2310.01889).
+
+Keep the required exercise forward-only and non-causal. Shard a sequence across ranks, keep each rank's query block local, and circulate key/value blocks around the ring. Maintain an exact online-softmax state for each query row: the running maximum, normalization sum, and rescaled output accumulator.
+
+Implement and compare:
+
+- **Reference full attention**: gather the small correctness-test input and compute ordinary attention.
+- **Sequential ring**: receive the next key/value block before computing attention with it.
+- **Overlapped ring**: double-buffer key/value blocks and transfer the next block asynchronously while computing attention with the current block.
+
+Prove (the GPU timeline is the source of truth):
+
+- The ring implementations match reference attention numerically.
+- In the sequential variant, communication is exposed between blockwise attention computations.
+- In the overlapped variant, key/value transfers overlap horizontally with attention kernels after pipeline startup.
+- The overlapped variant is faster when block compute and transfer durations are balanced.
+
+A two-rank implementation is enough for the required exercise, although four ranks would make the ring schedule clearer. Causal masking, zig-zag token assignment for load balancing, and backward propagation are optional extensions.
