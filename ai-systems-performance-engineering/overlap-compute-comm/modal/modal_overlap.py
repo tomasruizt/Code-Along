@@ -96,6 +96,9 @@ def profile_single_gpu(script: str, name: str) -> None:
     os.makedirs(report_dir, exist_ok=True)
     script_path = f"{REMOTE_ROOT}/scripts/{script}"
     report_path = f"{report_dir}/{name}"
+    report_file = f"{report_path}.nsys-rep"
+
+    _clear_previous_artifacts([report_file])
 
     _run(
         [
@@ -112,6 +115,7 @@ def profile_single_gpu(script: str, name: str) -> None:
             script_path,
         ]
     )
+    _ensure_reports_are_fresh([report_file])
     volume.commit()
     print(f"Report saved to Modal volume: nsys/{name}.nsys-rep", flush=True)
 
@@ -124,6 +128,16 @@ def profile_two_gpu(script: str, name: str) -> None:
     report_dir = f"{VOLUME_PATH}/nsys"
     os.makedirs(report_dir, exist_ok=True)
     script_path = f"{REMOTE_ROOT}/scripts/{script}"
+    report_files = [
+        f"{report_dir}/{name}-rank0.nsys-rep",
+        f"{report_dir}/{name}-rank1.nsys-rep",
+    ]
+    previous_artifacts = list(report_files)
+    nccl_log = NCCL_ENV.get("NCCL_DEBUG_FILE")
+    if nccl_log and Path(nccl_log).parent == Path(report_dir):
+        previous_artifacts.append(nccl_log)
+
+    _clear_previous_artifacts(previous_artifacts)
 
     _run(
         [
@@ -141,11 +155,28 @@ def profile_two_gpu(script: str, name: str) -> None:
             script_path,
         ]
     )
+    _ensure_reports_are_fresh(report_files)
     volume.commit()
     print(
         f"Reports saved to Modal volume: nsys/{name}-rank0.nsys-rep, nsys/{name}-rank1.nsys-rep",
         flush=True,
     )
+
+
+def _clear_previous_artifacts(paths: list[str]) -> None:
+    """Prevent a failed profiling run from appearing to reuse old results."""
+    for path in paths:
+        Path(path).unlink(missing_ok=True)
+    # Persist the removals before profiling. Otherwise a failed function call can
+    # leave same-name artifacts from an earlier run in the Modal volume.
+    volume.commit()
+
+
+def _ensure_reports_are_fresh(paths: list[str]) -> None:
+    missing = [path for path in paths if not Path(path).is_file()]
+    if missing:
+        names = ", ".join(Path(path).name for path in missing)
+        raise RuntimeError(f"Nsight Systems did not generate expected report(s): {names}")
 
 
 @app.local_entrypoint()
