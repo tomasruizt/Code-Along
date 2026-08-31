@@ -134,6 +134,8 @@ Note: unlike Exercise 1, overlapping here makes the whole region faster. What's 
 
 File: `scripts/03_manual_async_allreduce.py`
 
+TODO: Update this exercise statement to match the sequential-versus-overlapped comparison and tensor sizing used by the solution.
+
 Goal: manually overlap an NCCL all-reduce with independent backward compute, and verify the overlap in Nsight Systems.
 
 Build a two-rank toy data-parallel training step using plain CUDA tensors. Do not use `nn.Module`, `loss.backward()`, or DDP; the backward GEMMs and collective launches should be explicit in the script.
